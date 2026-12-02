@@ -1,0 +1,146 @@
+// SIAKAD UNAN — schema data akademik.
+// Satu schema dipakai oleh Prisma CLI (db push / migrate) dan Prisma Client Go.
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator db {
+  provider = "go run github.com/steebchen/prisma-client-go"
+  output   = "../db"
+}
+
+model Fakultas {
+  id     String  @id @default(cuid())
+  kode   String  @unique
+  nama   String
+  dekan  String?
+  prodi  Prodi[]
+
+  @@map("fakultas")
+}
+
+model Prodi {
+  id         String      @id @default(cuid())
+  kode       String      @unique
+  nama       String
+  jenjang    String
+  gelar      String?
+  fakultasId String
+  fakultas   Fakultas    @relation(fields: [fakultasId], references: [id])
+  mahasiswa  Mahasiswa[]
+  dosen      Dosen[]
+  mataKuliah MataKuliah[]
+
+  @@map("prodi")
+}
+
+model Mahasiswa {
+  id           String    @id @default(cuid())
+  nim          String    @unique
+  nama         String
+  email        String    @unique
+  password     String
+  telepon      String?
+  alamat       String?
+  tempatLahir  String?
+  tanggalLahir DateTime?
+  angkatan     Int
+  semester     Int
+  status       String    @default("AKTIF")
+  prodiId      String
+  dosenWaliId  String?
+  prodi        Prodi     @relation(fields: [prodiId], references: [id])
+  dosenWali    Dosen?    @relation("Bimbingan", fields: [dosenWaliId], references: [id])
+  krs          Krs[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@map("mahasiswa")
+}
+
+model Dosen {
+  id                 String      @id @default(cuid())
+  nidn               String      @unique
+  nama               String
+  email              String      @unique
+  password           String?
+  jabatan            String
+  prodiId            String
+  prodi              Prodi       @relation(fields: [prodiId], references: [id])
+  mahasiswaBimbingan Mahasiswa[] @relation("Bimbingan")
+  kelas              Kelas[]
+
+  @@map("dosen")
+}
+
+model MataKuliah {
+  id        String  @id @default(cuid())
+  kode      String  @unique
+  nama      String
+  sks       Int
+  semester  Int
+  deskripsi String?
+  prodiId   String
+  prodi     Prodi   @relation(fields: [prodiId], references: [id])
+  kelas     Kelas[]
+
+  @@map("mata_kuliah")
+}
+
+model Kelas {
+  id            String     @id @default(cuid())
+  kode          String     @unique
+  tahunAkademik String
+  semester      String
+  kapasitas     Int        @default(40)
+  mataKuliahId  String
+  dosenId       String
+  mataKuliah    MataKuliah @relation(fields: [mataKuliahId], references: [id])
+  dosen         Dosen      @relation(fields: [dosenId], references: [id])
+  jadwal        Jadwal?
+  krs           Krs[]
+
+  @@map("kelas")
+}
+
+model Jadwal {
+  id         String @id @default(cuid())
+  kelasId    String @unique
+  hari       String
+  jamMulai   String
+  jamSelesai String
+  ruang      String
+  kelas      Kelas  @relation(fields: [kelasId], references: [id])
+
+  @@map("jadwal")
+}
+
+model Krs {
+  id            String    @id @default(cuid())
+  mahasiswaId   String
+  kelasId       String
+  tahunAkademik String
+  semester      String
+  status        String    @default("DIAJUKAN")
+  catatan       String?
+  mahasiswa     Mahasiswa @relation(fields: [mahasiswaId], references: [id])
+  kelas         Kelas     @relation(fields: [kelasId], references: [id])
+  nilai         Nilai?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([mahasiswaId, kelasId, tahunAkademik, semester])
+  @@map("krs")
+}
+
+model Nilai {
+  id          String  @id @default(cuid())
+  krsId       String  @unique
+  nilaiAngka  Float?
+  nilaiHuruf  String
+  bobot       Float
+  krs         Krs     @relation(fields: [krsId], references: [id])
+
+  @@map("nilai")
+}
